@@ -78,7 +78,9 @@ function umgebung({netz,speicher}){
  const fetch=async req=>{
   const u=schluessel(req);
   if(!(u in netz)){const e=new Error("offline: "+u);throw e}
-  return new FakeResponse(netz[u],{quelle:"netz"});
+  const v=netz[u];
+  if(v&&typeof v==="object"&&v.status)return new FakeResponse(v.body||"Fehlerseite",{quelle:"netz",ok:false});   // 404/500
+  return new FakeResponse(v,{quelle:"netz"});
  };
  // sw.js ausfuehren
  new Function("self","caches","fetch","Request","Response","URL",QUELLE)
@@ -90,7 +92,8 @@ function umgebung({netz,speicher}){
 async function anfrage(u,url,opt){
  let antwort=null;
  const req=new u.FakeRequest(Object.assign({url,method:"GET",mode:"no-cors"},opt||{}));
- u.horcher.fetch({request:req,respondWith:x=>{antwort=x}});
+ u.warten=[];
+ u.horcher.fetch({request:req,respondWith:x=>{antwort=x},waitUntil:x=>{u.warten.push(x)}});
  if(!antwort)return {keine:true};
  try{ const r=await antwort; return {quelle:r&&r.__quelle,inhalt:r&&r.body,fehler:!!(r&&r.__fehler)} }
  catch(e){ return {ausnahme:String(e.message||e)} }
@@ -138,6 +141,33 @@ const U=x=>"https://beispiel.test/"+x;
  p(a.inhalt!==HTML,"D1 eine fehlende .js-Datei bekommt NICHT das index.html geliefert",a);
  a=await anfrage(u,U("projekte"),{mode:"navigate"});
  p(a.inhalt===HTML,"D2 Gegenprobe: eine Seitennavigation weicht weiterhin auf index.html aus",a);
+
+ console.log("\nG · Fehlende oder fehlerhafte Dateien (v3.449)");
+ // G1: Das Netz antwortet mit 404 (z. B. waehrend GitHub Pages neu ausliefert) - die gute Kopie DIESER Fassung kommt
+ u=umgebung({netz:{[U("js/21-einfassung-rund.js")]:{status:404}},speicher:{[JETZT]:{[U("js/21-einfassung-rund.js")]:JSNEU}}});
+ a=await anfrage(u,U("js/21-einfassung-rund.js"));
+ p(a.inhalt===JSNEU,"G1 bei einer Fehlerantwort aus dem Netz kommt die gute Kopie dieser Fassung",a);
+ u=umgebung({netz:{[U("js/21-einfassung-rund.js")]:{status:404}},speicher:{"spengler-digital-3.100":{[U("js/21-einfassung-rund.js")]:JSALT}}});
+ a=await anfrage(u,U("js/21-einfassung-rund.js"));
+ p(a.inhalt!==JSALT,"G2 Gegenprobe: aus einer ALTEN Fassung kommt sie auch dann nicht",a);
+ // G3: Die Installation hat js/21 verpasst; nach dem naechsten Laden der Seite mit Netz ist sie im Zwischenspeicher
+ const shell=(QUELLE.match(/const SHELL = \[([\s\S]*?)\];/)[1].match(/"[^"]+"/g)||[]).map(x=>x.slice(1,-1));
+ const netzAlle={};shell.forEach(x=>{netzAlle[new URL(x,"https://beispiel.test/").href]="// "+x});netzAlle[U("seite")]=HTML;
+ u=umgebung({netz:netzAlle,speicher:{[JETZT]:{}}});
+ a=await anfrage(u,U("seite"),{mode:"navigate"});
+ await Promise.all(u.warten);
+ const fehlt=shell.filter(x=>!(u.lager[JETZT]||{})[new URL(x,"https://beispiel.test/").href]);
+ p(u.warten.length===1&&fehlt.length===0&&shell.includes("./js/21-einfassung-rund.js"),"G3 nach dem Laden der Seite holt der Service Worker fehlende Dateien der App-Huelle nach",{warten:u.warten.length,fehlt:fehlt.slice(0,5)});
+ u=umgebung({netz:netzAlle,speicher:{[JETZT]:{}}});
+ a=await anfrage(u,U("js/21-einfassung-rund.js"));
+ p(u.warten.length===0,"G4 Gegenprobe: eine einzelne Datei loest kein Nachladen der ganzen Huelle aus",u.warten.length);
+
+ // G5: js/10 ruft die Fuell-Funktionen der einzelnen Arten nur auf, wenn ihr Modul geladen ist -
+ // fehlt eines (wie js/21 am 28.11.2026), oeffnen die anderen Massaufnahmen trotzdem.
+ const q10=fs.readFileSync(path.join(WURZEL,"js/10-massaufnahme.js"),"utf8");
+ const fn=q10.slice(q10.indexOf("function measFelderAusData("));const koerper=fn.slice(0,fn.indexOf("\n}\n"));
+ const ungeschuetzt=(koerper.match(/^[ \t]*[A-Za-z]+(?:Formular|Aufnahme)?Fuellen\(/gm)||[]).map(x=>x.trim());
+ p(ungeschuetzt.length===0&&/typeof einfFormularFuellen==="function"/.test(koerper),"G5 js/10 ruft die Fuell-Funktionen der Arten nur geschuetzt auf (typeof ... === \"function\")",ungeschuetzt);
 
  console.log("\nE · Struktur");
  // Geprueft wird der CODE, nicht der Kommentar darueber - der beschreibt

@@ -597,7 +597,7 @@ function measFelderAusData(m){
  $("rinne_material").value=String(measurementMaterialOrFallback(d.material).id||"");
  if(m.type==="rinne_halbrund")renderRinneResult();
  if(typeof rinneAufnahmeFuellen==="function")
-  rinneAufnahmeFuellen(m.type==="rinne_halbrund"?d:null);
+  if(typeof rinneAufnahmeFuellen==="function")rinneAufnahmeFuellen(m.type==="rinne_halbrund"?d:null);   // v3.449: fehlt ein Modul, oeffnen die anderen Arten trotzdem
  ebkPieces=(m.type==="einlaufblech_konisch"&&Array.isArray(d.pieces))?d.pieces.map(p=>({...p})):[];
  $("ebk_abwicklung").value=d.abwicklung||"250";
  $("ebk_dachneigung").value=d.dachneigung||"";
@@ -645,21 +645,21 @@ function measFelderAusData(m){
   $("luk_material").value=findMeasurementMaterial(d.material)?.id??"";
   renderLukResult();
  }
- anbFormularFuellen(m.type==="anschlussblech"?d:null);
+ if(typeof anbFormularFuellen==="function")anbFormularFuellen(m.type==="anschlussblech"?d:null);   // v3.449: fehlt ein Modul, oeffnen die anderen Arten trotzdem
  if(typeof anbaFuellen==="function")anbaFuellen(m.type==="anschlussblech"?d:null);
  $("anb_material").value=(m.type==="anschlussblech"&&findMeasurementMaterial(d.material))?findMeasurementMaterial(d.material).id:"";
  if(typeof zwMaterialChipSetzen==="function")zwMaterialChipSetzen("anb_material","anschlussblech");
- einfFormularFuellen(m.type==="einfassung_rund"?d:null);
+ if(typeof einfFormularFuellen==="function")einfFormularFuellen(m.type==="einfassung_rund"?d:null);   // v3.449: fehlt ein Modul, oeffnen die anderen Arten trotzdem
  if(typeof einfaFuellen==="function")einfaFuellen(m.type==="einfassung_rund"?d:null);
  $("einf_material").value=(m.type==="einfassung_rund"&&findMeasurementMaterial(d.material))?findMeasurementMaterial(d.material).id:"";
- kehleFormularFuellen(m.type==="kehle"?d:null);
+ if(typeof kehleFormularFuellen==="function")kehleFormularFuellen(m.type==="kehle"?d:null);   // v3.449: fehlt ein Modul, oeffnen die anderen Arten trotzdem
  if(typeof keaFuellen==="function")keaFuellen(m.type==="kehle"?d:null);
  if(typeof kamaFuellen==="function")kamaFuellen(m.type==="kamineinfassung"?d:null);
  if(typeof mdFuellen==="function")mdFuellen(m.type==="metalldach"?d:null);
  if(typeof arFuellen==="function")arFuellen(m.type==="ablaufrohr"?d:null);
  if(typeof blFuellen==="function")blFuellen(d);
  if(typeof dfaFuellen==="function")dfaFuellen(m.type==="dachfenstereinfassung"?d:null);
- rinneFormularFuellen(m.type==="rinne"?d:null);
+ if(typeof rinneFormularFuellen==="function")rinneFormularFuellen(m.type==="rinne"?d:null);   // v3.449: fehlt ein Modul, oeffnen die anderen Arten trotzdem
  if(typeof rpaFuellen==="function")rpaFuellen(m.type==="rinne"?d:null);
  $("rp_material").value=(m.type==="rinne"&&findMeasurementMaterial(d.material))?findMeasurementMaterial(d.material).id:"";
  if(typeof zwMaterialChipSetzen==="function")zwMaterialChipSetzen("rp_material","rinne");

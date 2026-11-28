@@ -9,7 +9,7 @@
    Offline-Bestand zur ausgelieferten Fassung passt. */
 
 // Muss zur Versionsnummer auf dem Startbildschirm in index.html passen.
-const CACHE = "spengler-digital-3.448";
+const CACHE = "spengler-digital-3.449";
 
 const SHELL = [
   "./",
@@ -159,6 +159,19 @@ const SHELL = [
   "./vendor/jspdf.umd.min.js"
 ];
 
+/* v3.449: Die Installation legt jede Datei einzeln ab und uebergeht dabei Fehler (siehe unten). Bei schwachem Netz fehlte
+   so eine einzelne Datei im Zwischenspeicher - ohne Netz kam sie dann gar nicht, und die App meldete z. B.
+   "einfFormularFuellen is not defined" (js/21 fehlte, keine Massaufnahme liess sich mehr oeffnen). Nach jedem
+   erfolgreichen Laden der Seite holt shellErgaenzen deshalb nach, was in DIESER Fassung noch fehlt. */
+function shellErgaenzen() {
+  return caches.open(CACHE).then(cache => Promise.all(SHELL.map(url =>
+    cache.match(url).then(da => da ? null :
+      fetch(new Request(url, { cache: "reload" }))
+        .then(res => res.ok ? cache.put(url, res) : null)
+        .catch(() => null)))))
+    .catch(() => null);
+}
+
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE)
@@ -233,8 +246,13 @@ self.addEventListener("fetch", event => {
         if (res.ok) {
           const kopie = res.clone();
           caches.open(CACHE).then(cache => cache.put(req, kopie)).catch(() => {});
+          // v3.449: nach dem Laden der Seite fehlende Dateien der App-Huelle nachholen (siehe shellErgaenzen)
+          if (req.mode === "navigate" && event.waitUntil) event.waitUntil(shellErgaenzen());
+          return res;
         }
-        return res;
+        // v3.449: Fehlerantwort (404/500, z. B. waehrend GitHub Pages neu ausliefert) - lieber die gute Kopie
+        // DIESER Fassung als gar keine Datei. Ohne Kopie bleibt es bei der Fehlerantwort.
+        return caches.open(CACHE).then(cache => cache.match(req)).then(treffer => treffer || res).catch(() => res);
       })
       .catch(() => caches.open(CACHE).then(cache =>
         cache.match(req).then(treffer => {

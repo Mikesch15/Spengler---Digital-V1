@@ -35008,3 +35008,6 @@ Ansage des Anwenders: Resultate der Zuschnittberechnung unter einem Projekt able
 
 ## v3.448 – Biegeanalyse: Oberwangen-Werkzeuge Scharf/Geissfuss
 - Werkzeugwahl, Schröder-Vorlage (ca.-Werte), Warnsymbol-Fix.
+
+## v3.449 – App-Hülle ergänzt fehlende Dateien
+- sw.js shellErgaenzen, Fehlerantwort -> Kopie dieser Fassung; js/10 Füll-Funktionen geschützt.
