@@ -39,9 +39,9 @@ async function aufbau(netz){
  await new Promise(x=>setTimeout(x,5));
  p(r.body==="app v1"&&w.speicher.get(ORIGIN+"/js/01-basis.js")&&w.speicher.get(ORIGIN+"/js/01-basis.js").body==="app v1","200: Antwort wird geliefert UND aufgehoben");
  netzZustand="500"; r=await w.holen(ORIGIN+"/js/01-basis.js"); await new Promise(x=>setTimeout(x,5));
- p(r.status===500&&w.speicher.get(ORIGIN+"/js/01-basis.js").body==="app v1","500 vom Server: die gute Kopie im Zwischenspeicher bleibt (wird NICHT ueberschrieben)",w.speicher.get(ORIGIN+"/js/01-basis.js"));
+ p(r.body==="app v1"&&w.speicher.get(ORIGIN+"/js/01-basis.js").body==="app v1","500 vom Server: die gute Kopie bleibt (wird NICHT ueberschrieben) und wird seit v3.449 statt der Fehlerseite geliefert",{r,s:w.speicher.get(ORIGIN+"/js/01-basis.js")});
  netzZustand="404"; r=await w.holen(ORIGIN+"/js/01-basis.js"); await new Promise(x=>setTimeout(x,5));
- p(w.speicher.get(ORIGIN+"/js/01-basis.js").body==="app v1","404: dito");
+ p(r.body==="app v1"&&w.speicher.get(ORIGIN+"/js/01-basis.js").body==="app v1","404: dito");
  netzZustand="aus"; r=await w.holen(ORIGIN+"/js/01-basis.js");
  p(r.body==="app v1","ohne Verbindung: die gute Kopie kommt (nicht die Fehlerseite)",r);
  console.log("\nB · Randfaelle");
