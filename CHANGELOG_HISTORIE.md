@@ -35011,3 +35011,6 @@ Ansage des Anwenders: Resultate der Zuschnittberechnung unter einem Projekt able
 
 ## v3.449 – App-Hülle ergänzt fehlende Dateien
 - sw.js shellErgaenzen, Fehlerantwort -> Kopie dieser Fassung; js/10 Füll-Funktionen geschützt.
+
+## v3.450 – Einlaufblech: freies Profil
+- js/111, Auswahl Standard/Frei in gerade und konisch, kein enges Mass, Abwicklung konstant.

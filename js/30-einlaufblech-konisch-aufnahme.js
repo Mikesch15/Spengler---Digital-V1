@@ -64,7 +64,9 @@ const ebkaMeter=v=>(ebkaZahl(v)/1000).toFixed(2).replace(".",",");
 function ebkaLeer(){
  // rollenAuswahl: leer = das ganze Blechlager der Firma.
  return {material:"", abwicklung:250, montage:"links",
-         dachneigung:"", gesamtlaenge:"", stuecke:[], rollenAuswahl:[]};
+         dachneigung:"", gesamtlaenge:"", stuecke:[], rollenAuswahl:[],
+         // v3.450: "standard" oder freies Profil (js/111) - Mass A je Stueck, Abwicklung bei allen gleich
+         profil:{art:"standard"}};
 }
 let ebkA=ebkaLeer();
 
@@ -90,21 +92,30 @@ function ebkaEngeSeite(){ebkaBruecke();return ebkEngeSeite()}
 function ebkaMassEngerSeite(p){
  return ebkaZahl(ebkaEngeSeite()==="links"?(p&&p.massLinks):(p&&p.massRechts));
 }
+// v3.450: freies Profil - kein enges Mass
+function ebkaIstFrei(){return typeof ebpIstFrei==="function"&&ebpIstFrei(ebkA.profil)}
 function ebkaEngesMass(p){
+ if(ebkaIstFrei())return ebkaMassEngerSeite(p);
  const c=calcEbkPiece(p||{});
  return ebkaEngeSeite()==="links"?c.massLinksEng:c.massRechtsEng;
 }
-function ebkaRestbreite(p){return ebkRestbreite(ebkaMassEngerSeite(p),ebkA.abwicklung)}
+function ebkaRestbreite(p){
+ if(ebkaIstFrei()){   // der kleinere Rest der beiden Seiten
+  return Math.min(ebpRest(ebkA.profil,ebkaZahl(p&&p.massLinks),ebkA.abwicklung),ebpRest(ebkA.profil,ebkaZahl(p&&p.massRechts),ebkA.abwicklung));
+ }
+ return ebkRestbreite(ebkaMassEngerSeite(p),ebkA.abwicklung)}
 function ebkaKonizitaet(p){return ebkaZahl(p&&p.massRechts)-ebkaZahl(p&&p.massLinks)}
 function ebkaGesamtlaenge(){return (ebkA.stuecke||[]).reduce((s,p)=>s+ebkaZahl(p.laenge),0)}
 // Repräsentatives Mass für die Schnittzeichnung - genau wie renderEbkDiagram()
 // in js/14: Mittelwert aller Masse auf der ENGEN Seite.
 function ebkaRepMass(){
+ if(ebkaIstFrei()){const w=(ebkA.stuecke||[]).flatMap(p=>[ebkaZahl(p.massLinks),ebkaZahl(p.massRechts)]).filter(v=>v>0);return w.length?w.reduce((x,y)=>x+y,0)/w.length:null}
  const w=(ebkA.stuecke||[]).map(p=>ebkaMassEngerSeite(p)).filter(v=>v>0);
  return w.length?w.reduce((x,y)=>x+y,0)/w.length:null;
 }
 function ebkaRepRestbreite(){
  const r=ebkaRepMass();
+ if(ebkaIstFrei())return ebpRest(ebkA.profil,r||0,ebkA.abwicklung);
  return r===null?null:ebkRestbreite(r,ebkA.abwicklung);
 }
 function ebkaFlaecheM2(){return ebkaGesamtlaenge()*ebkaZahl(ebkA.abwicklung)/1e6}
@@ -196,7 +207,8 @@ function ebkaAusmassZeilen(){
 function ebkaPruefungen(){
  const a=ebkA, m=[], s=einlaufblechKonischSettings;
  const uO=ebkaZahl(s.umschlag_oben), uU=ebkaZahl(s.umschlag_unten);
- if(a.dachneigung===""||a.dachneigung===null||a.dachneigung===undefined)
+ if(ebkaIstFrei())ebpPruefungen(a.profil,ebkaRepMass()||0,a.abwicklung).filter(x=>!/^Rest /.test(x.text)).forEach(x=>m.push(x));
+ else if(a.dachneigung===""||a.dachneigung===null||a.dachneigung===undefined)
   m.push({art:"fehler",text:"Dachneigung / Winkel fehlt – Pflichtfeld beim Speichern."});
  else if(ebkaZahl(a.dachneigung)<=0||ebkaZahl(a.dachneigung)>=180)
   m.push({art:"fehler",text:"Winkel "+ebkaZahl(a.dachneigung)+"° lässt sich nicht zeichnen: die Schnittzeichnung rechnet mit 180° − Winkel, also nur zwischen 0° und 180°."});
@@ -215,7 +227,8 @@ function ebkaPruefungen(){
    if(!ebkaZahl(p.massRechts))m.push({art:"fehler",text:"Stück "+nr+": Mass rechts fehlt (Pflichtfeld beim Speichern)."});
    else if(ebkaZahl(p.massRechts)<0)m.push({art:"fehler",text:"Stück "+nr+": Mass rechts ist negativ."});
    const rb=ebkaRestbreite(p);
-   if(ebkaMassEngerSeite(p)>0&&rb<0)
+   if(ebkaIstFrei()){if((ebkaZahl(p.massLinks)>0||ebkaZahl(p.massRechts)>0)&&rb<0)m.push({art:"fehler",text:"Stück "+nr+": Rest "+ebkaMm(rb)+" mm – Mass A und die übrigen Schenkel sind zusammen grösser als die Abwicklung ("+ebkaMm(a.abwicklung)+" mm)."})}
+   else if(ebkaMassEngerSeite(p)>0&&rb<0)
     m.push({art:"fehler",text:"Stück "+nr+": Restbreite "+ebkaMm(rb)+" mm – das Mass auf der engen Seite und die Umschläge sind zusammen grösser als die Abwicklung ("+ebkaMm(a.abwicklung)+" mm)."});
    else if(ebkaMassEngerSeite(p)>0&&rb===0)
     m.push({art:"warnung",text:"Stück "+nr+": Restbreite ist 0 mm – für die Dachschräge bleibt nichts übrig."});
@@ -228,7 +241,7 @@ function ebkaPruefungen(){
     m.push({art:"warnung",text:"Stück "+nr+" rechts ("+ebkaMm(p.massRechts)+" mm) und Stück "+(nr+1)+" links ("+ebkaMm(n.massLinks)+" mm) sind verschieden – an derselben Stossstelle."});
   });
  }
- if(uO<=0||uU<=0)m.push({art:"warnung",text:"Umschlag oben oder unten ist 0 mm. Die Schnittzeichnung zeigt dafür nur einen Platzhalter."});
+ if(!ebkaIstFrei()&&(uO<=0||uU<=0))m.push({art:"warnung",text:"Umschlag oben oder unten ist 0 mm. Die Schnittzeichnung zeigt dafür nur einen Platzhalter."});
  if(!a.material)m.push({art:"warnung",text:"Kein Material gewählt – die Materialübersicht bleibt unvollständig."});
  return m;
 }
@@ -237,7 +250,8 @@ function ebkaPruefungen(){
 // Schnittzeichnung unverändert aus js/11, Grundriss unverändert aus js/13.
 function ebkaZeichnungen(){
  const sch=$("ebka_schnitt");
- if(sch)sch.innerHTML=einlaufblechDiagramSvg(ebkA.dachneigung,ebkaRepMass(),ebkaRepRestbreite(),
+ if(sch&&ebkaIstFrei())sch.innerHTML=ebpSvg(ebkA.profil,ebkaRepMass()||0,ebkA.abwicklung);
+ else if(sch)sch.innerHTML=einlaufblechDiagramSvg(ebkA.dachneigung,ebkaRepMass(),ebkaRepRestbreite(),
    einlaufblechKonischSettings.umschlag_oben,einlaufblechKonischSettings.umschlag_unten);
  const gr=$("ebka_grundriss");
  if(gr)gr.innerHTML=generateEbkGrundriss(ebkA.stuecke||[]);
@@ -294,7 +308,7 @@ function ebkaGrunddatenHtml(){
 ${ebkaFeld("Werkstoff",`<select id="ebka_material">${matOpt}</select>`+zwMaterialChip("ebka_material","einlaufblech_konisch",a.material))}
 ${ebkaFeld("Abwicklung",`<select id="ebka_abwicklung">${abwOpt}</select>`+zwWahlChip("ebka_abwicklung","einlaufblech_konisch","abwicklung",a.abwicklung,250,w=>w+" mm",[200,250,330]))}
 ${ebkaFeld("Montage",`<select id="ebka_montage">${monOpt}</select>`+zwWahlChip("ebka_montage","einlaufblech_konisch","montage",a.montage,"links",w=>"von "+w,["links","rechts"]))}
-${ebkaFeld("Enge Seite",`<div class="ra-wert" id="ebka_wSeite">${esc(ebkaEngeSeite())}</div>`)}
+${ebkaFeld("Enge Seite",`<div class="ra-wert" id="ebka_wSeite">${esc(ebkaIstFrei()?"keine (freies Profil)":ebkaEngeSeite())}</div>`)}
 </div>
 <div class="info">Mass links und rechts sind je Stück frei wählbar – daraus entsteht der konische
 Verlauf. Länge Stoss/Stoss, Überlappung, Umschläge, Gehrungs- und Endzugabe stehen in
@@ -305,7 +319,14 @@ Verlauf. Länge Stoss/Stoss, Überlappung, Umschläge, Gehrungs- und Endzugabe s
 function ebkaGeometrieHtml(){
  const a=ebkA;
  const rep=ebkaRepMass(), rb=ebkaRepRestbreite();
- return `<div class="grid">
+ if(ebkaIstFrei())return ebpArtHtml("ebka",a.profil)+`<div class="grid">
+${ebkaFeld("Abwicklung (bei allen Stücken gleich)",`<div class="ra-wert">${esc(ebkaMm(a.abwicklung))} mm</div>`)}
+${ebkaFeld("Mittleres Mass A",`<div class="ra-wert" id="ebka_wRep">${rep===null?"–":esc(ebkaMm(rep))+" mm"}</div>`)}
+${ebkaFeld("Rest (bei mittlerem Mass A)",`<div class="ra-wert${rb!==null&&rb<0?" ra-rest":""}" id="ebka_wRest">${rep===null?"–":esc(ebkaMm(rb))+" mm"}</div>`)}
+</div>
+${ebpEditorHtml("ebka",a.profil,rep||0,a.abwicklung,"= Mass links / rechts des Stücks")}
+<div id="ebka_schnitt" class="eb-diagram-box"></div>`;
+ return (typeof ebpArtHtml==="function"?ebpArtHtml("ebka",a.profil):"")+`<div class="grid">
 ${ebkaFeld("Dachneigung / Winkel (°)",`<input id="ebka_dachneigung" data-pflicht="1" type="number" inputmode="decimal" step="0.1" value="${a.dachneigung===""?"":esc(a.dachneigung)}">`)}
 ${ebkaFeld("Enge Seite",`<div class="ra-wert" id="ebka_wSeite2">${esc(ebkaEngeSeite())}</div>`)}
 ${ebkaFeld("Mittleres Mass (enge Seite)",`<div class="ra-wert" id="ebka_wRep">${rep===null?"–":esc(ebkaMm(rep))+" mm"}</div>`)}
@@ -316,6 +337,7 @@ ${ebkaFeld("Restbreite (Dachschräge)",`<div class="ra-wert${rb!==null&&rb<0?" r
 }
 function ebkaFormelText(){
  const a=ebkA, s=einlaufblechKonischSettings;
+ if(ebkaIstFrei())return "";
  return `Die Schnittzeichnung rechnet mit dem <b>Mittelwert aller Masse auf der engen Seite</b> –`
   +` genau wie das bestehende Modul. Restbreite = Abwicklung ${esc(ebkaMm(a.abwicklung))}`
   +` − mittleres Mass − Umschlag oben ${esc(ebkaMm(s.umschlag_oben))} − Umschlag unten ${esc(ebkaMm(s.umschlag_unten))} mm.`
@@ -330,7 +352,7 @@ function ebkaStueckeHtml(){
   const rb=ebkaRestbreite(p), kon=ebkaKonizitaet(p);
   return `<div class="ra-zeile" data-ebka-zeile="${i}">
 <div class="ra-zeile-kopf"><b>Stück ${i+1}</b>
-<span class="small ebka-kopfinfo">Zuschnitt ${esc(ebkaMm(p.laenge))}&nbsp;mm × ${esc(ebkaMm(a.abwicklung))}&nbsp;mm · eng ${esc(eng)} ${esc(ebkaMm(ebkaEngesMass(p)))} mm${rb<0?" · ⚠️ Restbreite "+esc(ebkaMm(rb))+" mm":""}</span>
+<span class="small ebka-kopfinfo">Zuschnitt ${esc(ebkaMm(p.laenge))}&nbsp;mm × ${esc(ebkaMm(a.abwicklung))}&nbsp;mm ${ebkaIstFrei()?"":` · eng ${esc(eng)} ${esc(ebkaMm(ebkaEngesMass(p)))} mm`}${rb<0?" · ⚠️ "+(ebkaIstFrei()?"Rest ":"Restbreite ")+esc(ebkaMm(rb))+" mm":""}</span>
 <button type="button" class="red ra-weg" data-ebka-weg="${i}" title="Stück löschen">✕</button></div>
 <div class="grid">
 ${ebkaFeld("Länge Stoss/Stoss (mm)",`<input data-ebka-stoss="${i}" type="number" inputmode="numeric" step="1" value="${esc(p.stossStoss||0)}">`)}
@@ -518,7 +540,8 @@ function ebkaLive(){
  const wr=$("ebka_wRep"); if(wr)wr.textContent=rep===null?"–":ebkaMm(rep)+" mm";
  const rest=$("ebka_wRest");
  if(rest){rest.textContent=rb===null?"–":ebkaMm(rb)+" mm"; rest.classList.toggle("ra-rest",rb!==null&&rb<0)}
- const s1=$("ebka_wSeite"); if(s1)s1.textContent=ebkaEngeSeite();
+ const s1=$("ebka_wSeite"); if(s1)s1.textContent=ebkaIstFrei()?"keine (freies Profil)":ebkaEngeSeite();
+ if(ebkaIstFrei())document.querySelectorAll('[data-ebp-restwert="ebka"]').forEach(x=>{x.textContent="= Rest "+(rep===null?"–":ebkaMm(rb))+" mm";x.classList.toggle("ra-rest",rb!==null&&rb<0)});
  const s2=$("ebka_wSeite2"); if(s2)s2.textContent=ebkaEngeSeite();
  const formel=$("ebka_formel"); if(formel)formel.innerHTML=ebkaFormelText();
  const L=$("ebka_wLaenge");
@@ -534,8 +557,8 @@ function ebkaLive(){
   if(kon){const k=ebkaKonizitaet(p); kon.textContent=(k>0?"+":"")+ebkaMm(k)+" mm"}
   const kopf=block.querySelector(".ebka-kopfinfo");
   const rbp=ebkaRestbreite(p);
-  if(kopf)kopf.textContent="Zuschnitt "+ebkaMm(p.laenge)+" mm · eng "+ebkaEngeSeite()+" "
-   +ebkaMm(ebkaEngesMass(p))+" mm"+(rbp<0?" · ⚠️ Restbreite "+ebkaMm(rbp)+" mm":"");
+  if(kopf)kopf.textContent="Zuschnitt "+ebkaMm(p.laenge)+" mm"+(ebkaIstFrei()?"":" · eng "+ebkaEngeSeite()+" "
+   +ebkaMm(ebkaEngesMass(p))+" mm")+(rbp<0?" · ⚠️ "+(ebkaIstFrei()?"Rest ":"Restbreite ")+ebkaMm(rbp)+" mm":"");
  });
  ebkaZeichnungen();
 }
@@ -753,6 +776,7 @@ function ebkaAusData(d){
  a.dachneigung=d.dachneigung===undefined||d.dachneigung===null||d.dachneigung===""?"":ebkaZahl(d.dachneigung);
  a.gesamtlaenge=d.gesamtlaenge===undefined||d.gesamtlaenge===null||d.gesamtlaenge===""?"":ebkaZahl(d.gesamtlaenge);
  a.stuecke=Array.isArray(d.pieces)?d.pieces.map(p=>({...p})):[];
+ a.profil=typeof ebpAusDaten==="function"?ebpAusDaten(d.profil):{art:"standard"};
  return a;
 }
 // Nach dem Setzen wird neu gezeichnet - sonst zeigt das Register noch den
@@ -780,7 +804,10 @@ function ebkaFuellen(d){
 // dasselbe Vorgehen wie bei Rinne, Kehle und Einlaufblech gerade.
 function ebkaZusatzDaten(){
  const plan=ebkaRollenPlan();
+ const pr=ebkA.profil;
  return {
+  // v3.450: freies Profil (fehlt bei Standard - aeltere Aufnahmen bleiben gleich)
+  ...(ebkaIstFrei()?{profil:{art:"frei",schenkel:pr.schenkel.map(x=>({laenge:ebkaZahl(x.laenge),winkel:ebkaZahl(x.winkel)})),aNr:pr.aNr,restNr:pr.restNr}}:{}),
   flaeche_m2:Number(ebkaFlaecheM2().toFixed(3)),
   ausmass:ebkaAusmassZeilen(),
   // Der Kontrollstand wird MITGESPEICHERT, damit ihn der Ausdruck zeigen
@@ -812,3 +839,12 @@ function ebkaZusatzDaten(){
           ausResten:ebaAusRestenSpeicher(plan.ausResten)}
  };
 }
+
+// v3.450: freies Profil (js/111) - erster Fehler fuer die Speicherpruefung in js/16 (oder "")
+function ebkaProfilFehler(){const f=ebkaPruefungen().filter(x=>x.art==="fehler"&&/freien Profil|Schenkel|Rest /.test(x.text));return f.length?f[0].text:""}
+let ebkaLetztesFrei=null;
+if(typeof ebpAnmelden==="function")ebpAnmelden("ebka",{
+ profil:()=>ebkA.profil, setzen:p=>{ebkA.profil=p},
+ neu:()=>renderEinlaufblechKonischAufnahme(), live:()=>ebkaLive(),
+ merken:p=>{ebkaLetztesFrei=p}, letztesFrei:()=>ebkaLetztesFrei
+});

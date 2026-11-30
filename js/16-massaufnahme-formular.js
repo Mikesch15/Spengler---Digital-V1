@@ -180,8 +180,10 @@ function buildMeasurementFromForm(){
   const montage=$("eb_montage").value;
   const abwicklung=Number($("eb_abwicklung").value);
   const engeSeite=ebEngeSeite();
-  const massAEng=Math.max(0,massA-2);
-  const restBreite=ebRestbreite();
+  // v3.450: freies Profil (js/111) - kein enges Mass, die Restbreite ist der Rest-Schenkel
+  const frei=typeof ebaIstFrei==="function"&&ebaIstFrei();
+  const massAEng=frei?massA:Math.max(0,massA-2);
+  const restBreite=frei?ebaRestbreite():ebRestbreite();
   const gesamtlaenge=ebPieces.reduce((s,p)=>s+(Number(p.laenge)||0),0);
   // Superset: die acht bisherigen Felder bleiben Zeichen für Zeichen gleich,
   // die neuen kommen dazu. Eine vor v2.74 gespeicherte Aufnahme laesst sich
@@ -211,7 +213,9 @@ function buildMeasurementFromForm(){
   const montage=$("ebk_montage").value;
   const engeSeite=ebkEngeSeite();
   const gesamtlaenge=ebkPieces.reduce((s,p)=>s+(Number(p.laenge)||0),0);
-  const piecesWithEng=ebkPieces.map(p=>({...p,...calcEbkPiece(p)}));
+  // v3.450: freies Profil - kein enges Mass (eng = Mass)
+  const ebkFreiS=typeof ebkaIstFrei==="function"&&ebkaIstFrei();
+  const piecesWithEng=ebkPieces.map(p=>({...p,...(ebkFreiS?{massLinksEng:Number(p.massLinks)||0,massRechtsEng:Number(p.massRechts)||0}:calcEbkPiece(p))}));
   // Superset: die sieben bisherigen Felder bleiben Zeichen fuer Zeichen
   // gleich, die neuen kommen dazu. Eine vor v2.76 gespeicherte Aufnahme
   // laesst sich dadurch unveraendert oeffnen und drucken.
@@ -401,7 +405,9 @@ $("saveMeasurement").onclick=async()=>{
  if(type==="einlaufblech_gerade"){
   if(!ebPieces.length||!ebPieces.some(p=>Number(p.laenge)>0)){appAlert("Bitte mindestens ein Stück mit einer gültigen Länge erfassen.");return}
   if(!Number($("eb_massA").value)||Number($("eb_massA").value)<=0){appAlert("Bitte Mass A eingeben (Pflichtfeld).");return}
-  if($("eb_winkel").value===""||$("eb_winkel").value===null){appAlert("Bitte Dachneigung / Winkel eingeben (Pflichtfeld).");return}
+  const ebFrei=typeof ebaIstFrei==="function"&&ebaIstFrei();
+  if(!ebFrei&&($("eb_winkel").value===""||$("eb_winkel").value===null)){appAlert("Bitte Dachneigung / Winkel eingeben (Pflichtfeld).");return}
+  if(ebFrei){const f=ebpPruefungen(ebA.profil,ebA.massA,ebA.abwicklung).filter(x=>x.art==="fehler");if(f.length){appAlert(f[0].text);return}}
  }
  if(type==="rinne_halbrund"){
   if(typeof raBruecke==="function")raBruecke();
@@ -410,7 +416,9 @@ $("saveMeasurement").onclick=async()=>{
  }
  if(type==="einlaufblech_konisch"){
   if(!ebkPieces.length||!ebkPieces.some(p=>Number(p.laenge)>0)){appAlert("Bitte mindestens ein Stück mit einer gültigen Länge erfassen.");return}
-  if($("ebk_dachneigung").value===""||$("ebk_dachneigung").value===null){appAlert("Bitte Dachneigung / Winkel eingeben (Pflichtfeld).");return}
+  const ebkFrei=typeof ebkaIstFrei==="function"&&ebkaIstFrei();
+  if(!ebkFrei&&($("ebk_dachneigung").value===""||$("ebk_dachneigung").value===null)){appAlert("Bitte Dachneigung / Winkel eingeben (Pflichtfeld).");return}
+  if(ebkFrei){const f=ebkaProfilFehler();if(f){appAlert(f);return}}
   if(ebkPieces.some(p=>!Number(p.massLinks)||!Number(p.massRechts))){appAlert("Bitte bei jedem Stück Mass links und Mass rechts eingeben (Pflichtfelder).");return}
  }
  if(type==="freies_profil"||type==="dachrandblech"){
@@ -1096,8 +1104,9 @@ function measPdfAufbau(m,ctx){
 <div class="eb-section-head">Angaben</div>
 <table class="eb-info-table">
 <tr>${cell("Abwicklung",esc(d.abwicklung||"–")+" mm")}${cell("Gesamtlänge",esc(d.gesamtlaenge||0)+" mm")}</tr>
-<tr>${cell("Dachneigung / Winkel",esc(d.winkel||0)+"°")}${cell("Montage",'von '+esc(d.montage||"–")+` (eng ${esc(engeSeite)})`)}</tr>
-<tr>${cell("Mass A",esc(d.massAEng||0)+` mm eng ${esc(engeSeite)} (${esc(d.massA||0)} mm)`)}${cell("Anzahl Stück",esc((pieces&&pieces.length)||0))}</tr>
+${d.profil&&d.profil.art==="frei"?`<tr>${cell("Profil","frei, parallel gebogen")}${cell("Montage",'von '+esc(d.montage||"–"))}</tr>
+<tr>${cell("Mass A",esc(d.massA||0)+" mm")}${cell("Anzahl Stück",esc((pieces&&pieces.length)||0))}</tr>`:`<tr>${cell("Dachneigung / Winkel",esc(d.winkel||0)+"°")}${cell("Montage",'von '+esc(d.montage||"–")+` (eng ${esc(engeSeite)})`)}</tr>
+<tr>${cell("Mass A",esc(d.massAEng||0)+` mm eng ${esc(engeSeite)} (${esc(d.massA||0)} mm)`)}${cell("Anzahl Stück",esc((pieces&&pieces.length)||0))}</tr>`}
 <tr>${cell("Material",matName)}${d.flaeche_m2?cell("Blechfläche",esc(String(d.flaeche_m2).replace(".",","))+" m²"):"<td></td>"}</tr>
 ${d.gava&&d.gava.aktiv?`<tr>${cell("Haltebleche (GAVA)",esc(d.gava.gerechnet??"–")+" Stk."+(d.gava.abstand_mm?" à "+esc(d.gava.abstand_mm)+" mm":""))}<td></td></tr>`:""}
 </table>
@@ -1431,7 +1440,7 @@ ${m.note?`<div class="eb-section-head">Notiz</div>
 <div class="eb-section-head">Angaben</div>
 <table class="eb-info-table">
 <tr>${cell("Abwicklung",esc(d.abwicklung||"–")+" mm")}${cell("Gesamtlänge",esc(d.gesamtlaenge||0)+" mm")}</tr>
-<tr>${cell("Dachneigung / Winkel",esc(d.dachneigung||0)+"°")}${cell("Montage",'von '+esc(d.montage||"–")+` (eng ${esc(engeSeite)})`)}</tr>
+<tr>${d.profil&&d.profil.art==="frei"?cell("Profil","frei, parallel gebogen – Abwicklung gleich, Mass A je Stück"):cell("Dachneigung / Winkel",esc(d.dachneigung||0)+"°")}${cell("Montage",'von '+esc(d.montage||"–")+(d.profil&&d.profil.art==="frei"?"":` (eng ${esc(engeSeite)})`))}</tr>
 <tr>${cell("Material",matName)}<td></td></tr>
 </table>
 <div class="eb-diagram-row">

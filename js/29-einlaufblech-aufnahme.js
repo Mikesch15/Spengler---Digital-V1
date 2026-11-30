@@ -72,6 +72,8 @@ function ebaLeer(){
  return {
   material:"", abwicklung:250, montage:"links",
   massA:"", winkel:"", gesamtlaenge:"",
+  // v3.450: Profil - "standard" (Mass A, Dachneigung, Umschlaege, enges Mass) oder ein freies Profil (js/111)
+  profil:{art:"standard"},
   stuecke:[],
   // v3.65: der GAVA-Abstand ist nur noch ein Richtwert (Einstellungen) - er
   // wird nicht mehr vorausgefuellt, auch nicht beim Anlegen.
@@ -108,10 +110,12 @@ function ebaBruecke(){
 }
 // Ab hier gelten die Regeln des bestehenden Moduls, unverändert aufgerufen.
 function ebaEngeSeite(){ebaBruecke();return ebEngeSeite()}
-function ebaRestbreite(){ebaBruecke();return ebRestbreite()}
+// v3.450: freies Profil - die Restbreite ist der Rest-Schenkel, es gibt kein enges Mass
+function ebaIstFrei(){return typeof ebpIstFrei==="function"&&ebpIstFrei(ebA.profil)}
+function ebaRestbreite(){if(ebaIstFrei())return ebpRest(ebA.profil,ebA.massA,ebA.abwicklung);ebaBruecke();return ebRestbreite()}
 // Das enge Mass ist in js/15 und js/16 als max(0, Mass A − 2) fest
 // verdrahtet - hier derselbe Ausdruck, keine zweite Regel.
-function ebaMassAEng(){return Math.max(0,ebaZahl(ebA.massA)-2)}
+function ebaMassAEng(){return ebaIstFrei()?ebaZahl(ebA.massA):Math.max(0,ebaZahl(ebA.massA)-2)}
 function ebaGesamtlaenge(){return (ebA.stuecke||[]).reduce((s,p)=>s+ebaZahl(p.laenge),0)}
 
 // ---- Haltebleche (GAVA Blech) ---------------------------------------------
@@ -1007,14 +1011,16 @@ function ebaPruefungen(){
  const uO=ebaZahl(s.umschlag_oben), uU=ebaZahl(s.umschlag_unten);
  if(!ebaZahl(a.massA))m.push({art:"fehler",text:"Mass A fehlt – Pflichtfeld beim Speichern."});
  else if(ebaZahl(a.massA)<0)m.push({art:"fehler",text:"Mass A ist negativ."});
- if(a.winkel===""||a.winkel===null||a.winkel===undefined)
+ if(ebaIstFrei())ebpPruefungen(a.profil,a.massA,a.abwicklung).forEach(x=>m.push(x));
+ else if(a.winkel===""||a.winkel===null||a.winkel===undefined)
   m.push({art:"fehler",text:"Dachneigung / Winkel fehlt – Pflichtfeld beim Speichern."});
  else if(ebaZahl(a.winkel)<=0||ebaZahl(a.winkel)>=180)
   m.push({art:"fehler",text:"Winkel "+ebaZahl(a.winkel)+"° lässt sich nicht zeichnen: die Schnittzeichnung rechnet mit 180° − Winkel, also nur zwischen 0° und 180°."});
  const rb=ebaRestbreite();
- if(rb<0)m.push({art:"fehler",text:"Restbreite "+ebaMm(rb)+" mm – Mass A und die Umschläge sind zusammen grösser als die Abwicklung ("+ebaMm(a.abwicklung)+" mm)."});
+ if(ebaIstFrei()){}
+ else if(rb<0)m.push({art:"fehler",text:"Restbreite "+ebaMm(rb)+" mm – Mass A und die Umschläge sind zusammen grösser als die Abwicklung ("+ebaMm(a.abwicklung)+" mm)."});
  else if(rb===0)m.push({art:"warnung",text:"Restbreite ist 0 mm – für die Dachschräge bleibt nichts übrig."});
- if(uO<=0||uU<=0)m.push({art:"warnung",text:"Umschlag oben oder unten ist 0 mm. Die Schnittzeichnung zeigt dafür nur einen Platzhalter."});
+ if(!ebaIstFrei()&&(uO<=0||uU<=0))m.push({art:"warnung",text:"Umschlag oben oder unten ist 0 mm. Die Schnittzeichnung zeigt dafür nur einen Platzhalter."});
  if(!(a.stuecke||[]).length)
   m.push({art:"fehler",text:"Noch kein Stück erfasst – mindestens eines mit einer Länge ist zum Speichern nötig."});
  else{
@@ -1059,7 +1065,7 @@ function ebaGrunddatenHtml(){
 ${ebaFeld("Werkstoff",`<select id="eba_material">${matOpt}</select>`+zwMaterialChip("eba_material","einlaufblech_gerade",a.material))}
 ${ebaFeld("Abwicklung",`<select id="eba_abwicklung">${abwOpt}</select>`+zwWahlChip("eba_abwicklung","einlaufblech_gerade","abwicklung",a.abwicklung,250,w=>w+" mm",[200,250,330]))}
 ${ebaFeld("Montage",`<select id="eba_montage">${monOpt}</select>`+zwWahlChip("eba_montage","einlaufblech_gerade","montage",a.montage,"links",w=>"von "+w,["links","rechts"]))}
-${ebaFeld("Enge Seite",`<div class="ra-wert" id="eba_wSeite">${esc(ebaEngeSeite())}</div>`)}
+${ebaFeld("Enge Seite",`<div class="ra-wert" id="eba_wSeite">${esc(ebaIstFrei()?"keine (freies Profil)":ebaEngeSeite())}</div>`)}
 </div>
 <div class="info">Die Bleche werden leicht konisch gebogen, damit sie ineinandergesteckt werden können;
 die weite Seite wird angereift. Länge Stoss/Stoss, Überlappung, Umschläge, Gehrungs- und Endzugabe
@@ -1070,7 +1076,14 @@ stehen in <b>Einstellungen → Allgemein → Rollenbreiten des Blechlagers</b>.
 function ebaGeometrieHtml(){
  const a=ebA;
  const rb=ebaRestbreite();
- return `<div class="grid">
+ if(ebaIstFrei())return ebpArtHtml("eba",a.profil)+`<div class="grid">
+${ebaFeld("Mass A (mm)",`<input id="eba_massA" data-pflicht="1" type="number" inputmode="numeric" step="1" value="${a.massA===""?"":esc(a.massA)}">`)}
+${ebaFeld("Abwicklung",`<div class="ra-wert">${esc(ebaMm(a.abwicklung))} mm</div>`)}
+${ebaFeld("Rest",`<div class="ra-wert${rb<0?" ra-rest":""}" id="eba_wRest">${esc(ebaMm(rb))} mm</div>`)}
+</div>
+${ebpEditorHtml("eba",a.profil,a.massA,a.abwicklung,"= Mass A "+(a.massA===""?"":ebaMm(a.massA)+" mm"))}
+<div id="eba_schnitt" class="eb-diagram-box"></div>`;
+ return (typeof ebpArtHtml==="function"?ebpArtHtml("eba",a.profil):"")+`<div class="grid">
 ${ebaFeld("Mass A (mm)",`<input id="eba_massA" data-pflicht="1" type="number" inputmode="numeric" step="1" value="${a.massA===""?"":esc(a.massA)}">`)}
 ${ebaFeld("Dachneigung / Winkel (°)",`<input id="eba_winkel" data-pflicht="1" type="number" inputmode="decimal" step="0.1" value="${a.winkel===""?"":esc(a.winkel)}">`)}
 ${ebaFeld("Enges Mass A",`<div class="ra-wert" id="eba_wEng">${esc(ebaMm(ebaMassAEng()))} mm</div>`)}
@@ -1081,6 +1094,7 @@ ${ebaFeld("Restbreite (Dachschräge)",`<div class="ra-wert${rb<0?" ra-rest":""}"
 }
 function ebaFormelText(){
  const a=ebA, s=einlaufblechSettings;
+ if(ebaIstFrei())return "";
  return `Restbreite = Abwicklung ${esc(ebaMm(a.abwicklung))} − Mass A ${esc(ebaMm(a.massA))}`
   +` − Umschlag oben ${esc(ebaMm(s.umschlag_oben))} − Umschlag unten ${esc(ebaMm(s.umschlag_unten))} mm.`
   +` Enges Mass A = Mass A − 2 mm, es gilt bei Montage „von ${esc(a.montage)}“ auf der ${esc(ebaEngeSeite())}en Seite.`;
@@ -1111,7 +1125,7 @@ ${ebaFeld("Aus den Stücken",`<div class="ra-wert" id="eba_wLaenge">${L>0?esc(eb
 <button type="button" class="gray" id="eba_stueckPlus">＋ Stück hinzufügen</button>
 </div>
 <div class="small" style="margin:2px 0 8px;color:var(--muted)">„Anfügen“ ergänzt Stücke aus der Gesamtlänge ans Ende der Liste, z. B. um nach einer Gehrung in eine andere Richtung weiterzufahren.</div>
-<div class="small" style="margin-bottom:4px">Mass A gilt für alle Stücke. Das enge Mass (${esc(ebaMm(eng))} mm) wird bei Montage „von ${esc(a.montage)}“ auf der ${esc(seite)}en Seite jedes Stücks berechnet.</div>
+<div class="small" style="margin-bottom:4px">${ebaIstFrei()?"Freies Profil: alle Stücke gleich, parallel gebogen, ohne enges Mass. ":""}Mass A gilt für alle Stücke. Das enge Mass (${esc(ebaMm(eng))} mm) wird bei Montage „von ${esc(a.montage)}“ auf der ${esc(seite)}en Seite jedes Stücks berechnet.</div>
 <div class="scroll">
 <table class="eb-table eba-tab">
 <thead><tr><th>Nr.</th><th>Länge Stoss/Stoss (mm)</th><th>Zuschnitt (Länge × Breite)</th><th>Ger. L</th><th>Ger. R</th><th>Winkel (°)</th><th>Eng ${esc(seite)} (mm)</th><th></th></tr></thead>
@@ -1291,7 +1305,8 @@ function ebaRinneBoxZeigen(){
 function ebaZeichnungen(){
  const a=ebA;
  const sch=$("eba_schnitt");
- if(sch)sch.innerHTML=einlaufblechDiagramSvg(a.winkel,a.massA,ebaRestbreite(),
+ if(sch&&ebaIstFrei())sch.innerHTML=ebpSvg(a.profil,a.massA,a.abwicklung);
+ else if(sch)sch.innerHTML=einlaufblechDiagramSvg(a.winkel,a.massA,ebaRestbreite(),
    einlaufblechSettings.umschlag_oben,einlaufblechSettings.umschlag_unten);
  const gr=$("eba_grundriss");
  if(gr)gr.innerHTML=generateEbkGrundriss(a.stuecke||[]);
@@ -1305,6 +1320,7 @@ function ebaLive(){
  const rest=$("eba_wRest");
  if(rest){rest.textContent=ebaMm(rb)+" mm"; rest.classList.toggle("ra-rest",rb<0)}
  const eng=$("eba_wEng"); if(eng)eng.textContent=ebaMm(ebaMassAEng())+" mm";
+ document.querySelectorAll('[data-ebp-restwert="eba"]').forEach(x=>{x.textContent="= Rest "+ebaMm(rb)+" mm";x.classList.toggle("ra-rest",rb<0)});
  const seite=$("eba_wSeite"); if(seite)seite.textContent=ebaEngeSeite();
  const formel=$("eba_formel"); if(formel)formel.innerHTML=ebaFormelText();
  const L=$("eba_wLaenge");
@@ -1526,6 +1542,7 @@ function ebaAusData(d){
  a.winkel=d.winkel===undefined||d.winkel===null||d.winkel===""?"":ebaZahl(d.winkel);
  a.gesamtlaenge=d.gesamtlaenge===undefined||d.gesamtlaenge===null||d.gesamtlaenge===""?"":ebaZahl(d.gesamtlaenge);
  a.stuecke=Array.isArray(d.pieces)?d.pieces.map(p=>({...p})):[];
+ a.profil=typeof ebpAusDaten==="function"?ebpAusDaten(d.profil):{art:"standard"};
  if(d.gava&&typeof d.gava==="object"){
   a.gava={aktiv:!!d.gava.aktiv,
    abstand_mm:ebaZahl(d.gava.abstand_mm)||ebaGavaVorgabe(),
@@ -1551,6 +1568,9 @@ function ebaZusatzDaten(){
  const a=ebA;
  const plan=ebaRollenPlan();
  return {
+  // v3.450: freies Profil (fehlt bei Standard - aeltere Aufnahmen bleiben gleich)
+  ...(ebaIstFrei()?{profil:{art:"frei",schenkel:a.profil.schenkel.map(x=>({laenge:ebaZahl(x.laenge),winkel:ebaZahl(x.winkel)})),aNr:a.profil.aNr,restNr:a.profil.restNr},
+     profilSchenkel:ebpSchenkel(a.profil,a.massA,a.abwicklung)}:{}),
   gava:{aktiv:!!(a.gava&&a.gava.aktiv),
         abstand_mm:ebaZahl(a.gava&&a.gava.abstand_mm),
         anzahl:(a.gava&&a.gava.anzahl!==null&&a.gava.anzahl!==undefined&&a.gava.anzahl!=="")?ebaZahl(a.gava.anzahl):null,
@@ -1587,3 +1607,11 @@ function ebaZusatzDaten(){
           ausResten:ebaAusRestenSpeicher(plan.ausResten)}
  };
 }
+
+// v3.450: freies Profil (js/111) - Anmeldung fuer die gemeinsame Bedienung
+let ebaLetztesFrei=null;
+if(typeof ebpAnmelden==="function")ebpAnmelden("eba",{
+ profil:()=>ebA.profil, setzen:p=>{ebA.profil=p},
+ neu:()=>renderEinlaufblechAufnahme(), live:()=>ebaLive(),
+ merken:p=>{ebaLetztesFrei=p}, letztesFrei:()=>ebaLetztesFrei
+});

@@ -17,7 +17,7 @@
 // (der Umschalter in js/07 haengt als bubbelnder document-Handler daran).
 
 // Pfad zur Anleitung, relativ zur App - liegt im Repo unter anleitung/.
-const HILFE_PDF="anleitung/Spengler-DIGITAL-Anleitung-v3.449.pdf";
+const HILFE_PDF="anleitung/Spengler-DIGITAL-Anleitung-v3.450.pdf";
 
 // {titel, text} - text darf <p>, <ul>/<li>, <b> enthalten (fester Text aus
 // dieser Datei, kein Benutzerinhalt).
@@ -936,6 +936,8 @@ ist verletzt.</li>
 
 // ---- Register je Funktion ----------------------------------------------
 "eb-geometrie":{titel:"Geometrie",text:`
+<p><b>Freies Profil (ab 3.450):</b> Oben im Register zwischen «Standard» und «Freies Profil» wählen. Beim freien Profil – z. B. dem Einlaufblech fürs Blechdach – sind alle Schenkel und Winkel frei (Winkel wie beim Freien Profil: 90 = rechter Winkel, 180 = Umschlag, Vorzeichen = Richtung). Ein Schenkel ist <b>Mass A</b> (Wert aus dem Feld Mass A), einer nimmt den <b>Rest</b> der Abwicklung auf. Gebogen wird parallel, es gibt <b>kein enges Mass</b>. «Vorlage Blechdach» füllt ein Beispiel ein.</p>
+
 <p><b>Mass A</b> ist das Mass des Blechs vor dem Knick, der <b>Winkel</b> die
 Dachneigung. Daraus rechnet die App die enge Seite und die Restbreite.</p>
 <p>Wird die Restbreite negativ, passt das Blech nicht in die gewählte
@@ -954,6 +956,8 @@ die Gehrungszugabe auf die Länge, im Ausmass zählt die Ecke aber nur
 <b>einmal</b>.</p>`},
 
 "ebk-geometrie":{titel:"Geometrie",text:`
+<p><b>Freies Profil (ab 3.450):</b> Wie beim geraden Einlaufblech: alle Schenkel und Winkel frei, ein Schenkel ist <b>Mass A</b>, einer nimmt den <b>Rest</b> auf. Mass A kommt hier aus <b>Mass links/rechts jedes Stücks</b> – es darf sich von Stück zu Stück ändern, die <b>Abwicklung bleibt bei allen gleich</b> (der Rest gleicht aus). Kein enges Mass.</p>
+
 <p>Anders als beim geraden Einlaufblech hat hier <b>jedes Stück</b> ein
 eigenes Mass links und rechts – daher konisch. Was hier steht, gilt für alle
 Stücke: Abwicklung, Dachneigung und Montageseite.</p>`},

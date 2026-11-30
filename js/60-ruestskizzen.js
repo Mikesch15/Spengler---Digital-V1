@@ -51,6 +51,12 @@ function rsEintrag(liste,titel,fn){
 
 const RS_SKIZZEN={
  einlaufblech_gerade(d,liste){
+  // v3.450: freies Profil (js/111)
+  if(d.profil&&d.profil.art==="frei"&&typeof ebpSvg==="function"){
+   rsEintrag(liste,"Schnittskizze",()=>ebpSvg(ebpAusDaten(d.profil),d.massA,d.abwicklung));
+   if(typeof generateEbkGrundriss==="function")rsEintrag(liste,"Grundriss",()=>generateEbkGrundriss(d.pieces||[]));
+   return;
+  }
   if(typeof einlaufblechDiagramSvg==="function"&&typeof einlaufblechSettings==="object")
    rsEintrag(liste,"Schnittskizze",()=>einlaufblechDiagramSvg(d.winkel,d.massA,d.restBreite,
      einlaufblechSettings.umschlag_oben,einlaufblechSettings.umschlag_unten));
@@ -58,6 +64,14 @@ const RS_SKIZZEN={
    rsEintrag(liste,"Grundriss",()=>generateEbkGrundriss(d.pieces||[]));
  },
  einlaufblech_konisch(d,liste){
+  // v3.450: freies Profil - Skizze mit dem mittleren Mass A aller Stuecke (die Abwicklung ist bei allen gleich)
+  if(d.profil&&d.profil.art==="frei"&&typeof ebpSvg==="function"){
+   const m=(d.pieces||[]).flatMap(p=>[Number(p.massLinks)||0,Number(p.massRechts)||0]).filter(v=>v>0);
+   const A=m.length?Math.round(m.reduce((a,b)=>a+b,0)/m.length*10)/10:0;
+   rsEintrag(liste,"Schnittskizze",()=>ebpSvg(ebpAusDaten(d.profil),A,d.abwicklung));
+   if(typeof generateEbkGrundriss==="function")rsEintrag(liste,"Grundriss",()=>generateEbkGrundriss(d.pieces||[]));
+   return;
+  }
   // Dasselbe Vorgehen wie im Ausdruck: die enge Seite wird ueber alle
   // Stuecke gemittelt, weil ein konisches Blech kein einzelnes Mass A hat.
   const pieces=d.pieces||[];
