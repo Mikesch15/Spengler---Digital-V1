@@ -35014,3 +35014,5 @@ Ansage des Anwenders: Resultate der Zuschnittberechnung unter einem Projekt able
 
 ## v3.450 – Einlaufblech: freies Profil
 - js/111, Auswahl Standard/Frei in gerade und konisch, kein enges Mass, Abwicklung konstant.
+
+## v3.451 – Vorlage Blechdach angepasst

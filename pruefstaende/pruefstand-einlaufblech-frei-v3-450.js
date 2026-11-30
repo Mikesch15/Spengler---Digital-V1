@@ -68,6 +68,8 @@ const reg=async(page,n)=>{await page.evaluate(k=>ebaSetzeSchritt(k),n);await pag
   return o});
  p(r.standardRadio&&r.winkelFeld,"Neu: Standard ist vorgewählt, Dachneigung wie bisher",r);
  p(r.frei&&!r.winkelFeldFrei&&r.zeilen===6&&r.svg,"Freies Profil: Vorlage mit 6 Schenkeln, Skizze, keine Dachneigung",r);
+ const vl=await page.evaluate(()=>JSON.stringify(ebpVorlage()));
+ p(vl==='{"art":"frei","aNr":2,"restNr":4,"schenkel":[{"laenge":10,"winkel":-45},{"laenge":15,"winkel":-180},{"laenge":0,"winkel":135},{"laenge":35,"winkel":-90},{"laenge":0,"winkel":-180},{"laenge":15,"winkel":180}]}',"Vorlage Blechdach wie vom Anwender vorgegeben (10/−45, 15/−180, A/135, 35/−90, Rest/−180, 15/180)",vl);
  // Vorlage: 10+15+35+15 = 75 fest, A 30 -> Rest 330-75-30 = 225
  p(r.rest===225&&/225/.test(r.restText)&&r.eng===30,"Rest = Abwicklung − feste Schenkel − Mass A (330−75−30 = 225); kein enges Mass (eng = A)",r);
  p(r.rest2===220&&/220/.test(r.restText2)&&r.fokusFeldNoch,"Tippen in einer Länge rechnet den Rest live nach (220), das Feld bleibt stehen",r);

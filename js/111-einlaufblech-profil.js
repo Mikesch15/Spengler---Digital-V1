@@ -16,10 +16,10 @@
 // Diese Datei rechnet und zeichnet nur; Speichern/Füllen bleibt in js/29 und js/30.
 // ===========================================================================
 
-// Vorlage: Einlaufblech Blechdach (wie im Schröder-Programm «EB Kreuzmatt»): Umschlag unten,
+// Vorlage: Einlaufblech Blechdach - so vom Anwender vorgegeben (v3.451): 10/−45, 15/−180, A/135, 35/−90, Rest/−180, 15/180.
 // Schräge, Mass A, Auflage unter dem Dachblech, Umschlag zurück, Rest auf dem Dach, Umschlag oben.
 const EBP_VORLAGE=Object.freeze({art:"frei",aNr:2,restNr:4,schenkel:Object.freeze([
- {laenge:10,winkel:45},{laenge:15,winkel:180},{laenge:30,winkel:45},{laenge:35,winkel:-90},{laenge:0,winkel:180},{laenge:15,winkel:-180}
+ {laenge:10,winkel:-45},{laenge:15,winkel:-180},{laenge:0,winkel:135},{laenge:35,winkel:-90},{laenge:0,winkel:-180},{laenge:15,winkel:180}
 ])});
 function ebpVorlage(){return JSON.parse(JSON.stringify(EBP_VORLAGE))}
 function ebpIstFrei(p){return !!(p&&p.art==="frei"&&Array.isArray(p.schenkel))}
